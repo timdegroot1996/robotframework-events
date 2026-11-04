@@ -3,6 +3,7 @@ FakeBrowser has a WebDriver-like driver, FakeAngular works on FakeBrowser's page
 
 import json
 import sys
+from pathlib import Path
 
 import pytest
 from robot.api import ExecutionResult
@@ -10,6 +11,7 @@ from robot.api import ExecutionResult
 from conftest import DATA, run_with_listener
 from robotframework_events import RunState, from_dict
 from robotframework_events.listener import Listener
+from robotframework_events.screenshots import adapters
 from robotframework_events.screenshots import build_config, config_from_dict, load_presets, normalize
 
 FAKE = {
@@ -293,3 +295,19 @@ def test_screenshots_a_library_writes_as_png_become_jpeg(tmp_path):
     path = adapters.method(_AdbLike(), "take_screenshot", tmp_path / "00001", ".png")
     assert path == tmp_path / "00001.jpeg" and path.is_file()
     assert not (tmp_path / "00001.png").exists()
+
+
+def test_capture_replaces_the_file_of_an_earlier_run(tmp_path):
+    """Browser looks for a free name as long as the file exists, and a name without {index} never gets free."""
+    (tmp_path / "00001.jpeg").write_bytes(b"earlier run")
+
+    class Browser:
+        def take_screenshot(self, filename, **_kwargs):
+            path = Path(f"{filename}.jpeg")
+            assert not path.exists(), "would hang"
+            path.write_bytes(b"this run")
+            return str(path)
+
+    path = adapters.capture({"type": "browser"}, Browser(), tmp_path / "00001", lambda _names: None)
+
+    assert path.read_bytes() == b"this run"

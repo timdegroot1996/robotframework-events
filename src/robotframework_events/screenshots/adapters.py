@@ -24,6 +24,9 @@ class ApiMismatch(Exception):
 
 
 def capture(spec: dict[str, Any], instance: Any, base: Path, borrow: Callable[[list[str]], Path | None]) -> Path | None:
+    # a run into the same output directory left this number behind: Browser would look for a free name for ever
+    for stale in base.parent.glob(f"{base.name}.*"):
+        stale.unlink(missing_ok=True)
     kind = spec["type"]
     if kind == "browser":
         return browser(instance, base)
